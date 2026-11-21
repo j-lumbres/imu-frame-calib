@@ -43,11 +43,14 @@ Two things cannot be found from an IMU alone. A device that reports the gravity 
 |---|---|---|---|---|
 | MVSEC frames | 619 | 2.1 | 0.77 / 0.69 / 0.88 | 3.2 / 2.2 / 3.8 |
 | MVSEC events | 67 | 63.5 | 0.38 / 0.48 / 0.59 | 3.7 / 2.8 / 4.5 |
-| VECtor events | 98 | 19.5 | 0.24 / 0.78 / 0.27 | 4.9 / 20.9 / 6.4 |
+| VECtor `school_scooter1` events | 98 | 19.5 | 0.24 / 0.78 / 0.27 | 4.9 / 20.9 / 6.4 |
+| VECtor `sofa_fast1` events (handheld) | 94 | 33.6 | 0.96 / 0.97 / 0.96 | 39.3 / 54.4 / 64.2 |
 
 ![Camera angular velocity against the calibrated gyro](figures/02_camera_angular_velocity.png)
 
-Frames work. Events only work on the axis where rotation dominates. Contrast maximization with a rotation-only warp has no way to tell rotation from translation, so it explains whatever flow it sees as rotation. The hexacopter turns at about 5 deg/s while flying close to the floor and walls, so the flow from translation is many times larger, and the optimizer settles on 50 to 100 deg/s. In windows of 15,000 to 30,000 events the wrong $\omega$ gives 1.2 to 1.8 times the contrast of the gyro's $\omega$, so the failure is in the model, not the optimizer. On the scooter the yaw rate (camera y) reaches 50 deg/s and is tracked (correlation 0.78), while pitch and roll, which stay under 7 deg/s, are swamped by the forward motion.
+Frames work. Events follow the gyro only where rotation dominates, and even then they overestimate it. Contrast maximization with a rotation-only warp has no way to tell rotation from translation, so it explains whatever flow it sees as rotation. The hexacopter turns at about 5 deg/s while flying close to the floor and walls, so the flow from translation is many times larger, and the optimizer settles on 50 to 100 deg/s. In windows of 15,000 to 30,000 events the wrong $\omega$ gives 1.2 to 1.8 times the contrast of the gyro's $\omega$, so the failure is in the model, not the optimizer. On the scooter the yaw rate (camera y) reaches 50 deg/s and is tracked (correlation 0.78), while pitch and roll, which stay under 7 deg/s, are swamped by the forward motion.
+
+The handheld `sofa_fast1` sequence turns at a median of 76 deg/s, and all three axes now follow the gyro (correlation 0.96 to 0.97). The estimates are still 1.24 times too large in the median, and the error tracks the camera's speed from ground truth (correlation 0.83) more than its rotation rate (0.54). A hand turns the rig about the wrist or elbow, behind the camera, so every rotation also moves the camera sideways, here 0.58 m per radian in the median, about a sofa roughly a meter away. That sideways motion makes flow in the same direction as the rotation, and the overestimate grows with it, from 1.10 below 0.3 m/rad to 1.41 above 0.6 m/rad. Ground truth is used only for this check.
 
 ## Tests
 
@@ -63,7 +66,8 @@ pytest
 | Dataset | Files in `data/raw/` |
 |---|---|
 | [MVSEC](https://daniilidis-group.github.io/mvsec/) | `mvsec/indoor_flying4_data.bag`, `mvsec/calib/camchain_imucam_indoor_flying.yaml` |
-| [VECtor](https://star-datasets.github.io/vector/) | `vector/school_scooter1.synced.imu.txt`, `vector/school_scooter1.synced.left_event.hdf5`, and in `vector/calib/` the files `large_scale_camera_imu_extrinsic_results1.yaml`, `large_scale_joint_camera_extrinsic_results.yaml`, `left_event_camera_intrinsic_results.yaml` |
+| [VECtor](https://star-datasets.github.io/vector/), large-scale | `vector/school_scooter1.synced.imu.txt`, `vector/school_scooter1.synced.left_event.hdf5`, and in `vector/calib/` the files `large_scale_camera_imu_extrinsic_results1.yaml`, `large_scale_joint_camera_extrinsic_results.yaml`, `left_event_camera_intrinsic_results.yaml` |
+| [VECtor](https://star-datasets.github.io/vector/), small-scale | `vector_small/sofa_fast1.synced.imu.txt`, `vector_small/sofa_fast1.synced.gt.txt`, `vector_small/sofa_fast1.synced.left_event.hdf5`, and in `vector_small/calib/` the files `small_scale_camera_imu_extrinsic_results1.yaml`, `small_scale_joint_camera_extrinsic_results.yaml`, `left_event_camera_intrinsic_results.yaml` |
 
 ## License
 
