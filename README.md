@@ -52,6 +52,32 @@ Frames work. Events follow the gyro only where rotation dominates, and even then
 
 The handheld `sofa_fast1` sequence turns at a median of 76 deg/s, and all three axes now follow the gyro (correlation 0.96 to 0.97). The estimates are still 1.24 times too large in the median, and the error tracks the camera's speed from ground truth (correlation 0.83) more than its rotation rate (0.54). A hand turns the rig about the wrist or elbow, behind the camera, so every rotation also moves the camera sideways, here 0.58 m per radian in the median, about a sofa roughly a meter away. That sideways motion makes flow in the same direction as the rotation, and the overestimate grows with it, from 1.10 below 0.3 m/rad to 1.41 above 0.6 m/rad. Ground truth is used only for this check.
 
+## Camera-IMU rotation
+
+`imu_frame_calib.align` puts the gyro and the camera estimates together. No calibration file or ground truth enters it.
+
+1. **Time offset.** The magnitude of the camera rate is correlated with the magnitude of the gyro rate over offsets of ±100 ms. Magnitudes do not depend on either frame or on the gyro unit, so this works before the rotation is known. The offset counts only if the peak is inside the range and the correlation is at least 0.5. Otherwise 0 is used and the report says so.
+2. **Rotation and gyro bias.** The model is $\omega_{cam} = R(\omega_{gyro} - b)$. With $b$ fixed, Kabsch gives $R$. With $R$ fixed, $b$ is the mean of $\omega_{gyro} - R^\top \omega_{cam}$. The two alternate for 10 rounds, and each round keeps the 70% of pairs with the smallest residual.
+3. **Mirrored axes.** The same fit is run with $R$ forced to be a reflection (determinant −1). Whichever fits better wins.
+4. **Checks.** Excitation is the ratio of the smallest to the largest singular value of the gyro directions, near 0 when the motion turned about one axis only. A bootstrap over the pairs gives the spread of the fit.
+
+| | MVSEC frames | VECtor `sofa_fast1` events | VECtor `school_scooter1` events |
+|---|---|---|---|
+| Time offset | −2 ms (correlation 0.82) | −15 ms (0.91) | not found (0.24) |
+| Residual, rotation / reflection (deg/s) | 0.84 / 1.49 | 19.38 / 40.57 | 13.26 / 15.05 |
+| Mirrored | no | no | no |
+| Excitation | 0.63 | 0.53 | 0.54 |
+| Bootstrap spread, median / 90th percentile | 1.84° / 3.41° | 2.78° / 6.35° | 9.63° / 28.19° |
+| **Error against published rotation** | **2.35°** | **11.32°** | **12.90°** |
+
+![Time offset and the MVSEC fit](figures/03_offset_and_fit.png)
+
+On MVSEC frames the rotation lands 2.35° from the published one, inside its own bootstrap spread. The gyro bias comes out as (−0.94, −1.32, −0.54) deg/s, against (−0.86, −1.28, −0.56) deg/s averaged over the 3.5 s before take-off when the drone sat still. The bias matters here: the drone turns at about 5 deg/s, and fitting without it gave errors up to 6°.
+
+The two event results fail in different ways. On the scooter the method knows it failed: the offset curve is flat and the bootstrap spread reaches 28°. On `sofa_fast1` it does not. The offset is clear, the spread is under 3°, and the answer is still 11° off. The error is not noise but the bias found in step 2. The pivot of the hand is not on the optical axis, so translation mixes the axes of the camera rate as well as scaling them, and part of that mixing looks to Kabsch like a rotation. Trimming and the bootstrap cannot see a bias that every pair shares. Until the event method models translation, only the frame result can be trusted without a calibration file to check it against.
+
+The fit treats every axis convention the same way. With the gyro rewritten under each of the 48 signed axis permutations, all three datasets return the same error as above, and the mirrored flag is right in all 144 cases.
+
 ## Tests
 
 ```
@@ -59,7 +85,7 @@ pip install -e ".[dev]"
 pytest
 ```
 
-`tests/test_camera_rotation.py` checks Kabsch, the RANSAC rotation fit, the essential matrix under translation, and contrast maximization on synthetic events. `tests/test_detect.py` builds a synthetic recording and rewrites it under all 48 signed axis permutations (24 rotations and 24 reflections), and in every case checks the up axis and whether the axes are mirrored. `tests/test_datasets.py` needs the recordings in `data/raw/` and is skipped without them.
+`tests/test_align.py` recovers a known rotation, gyro bias, and time offset from synthetic rates under all 48 axis conventions, with outliers and with single-axis motion. `tests/test_camera_rotation.py` checks Kabsch, the RANSAC rotation fit, the essential matrix under translation, and contrast maximization on synthetic events. `tests/test_detect.py` builds a synthetic recording and rewrites it under all 48 signed axis permutations (24 rotations and 24 reflections), and in every case checks the up axis and whether the axes are mirrored. `tests/test_datasets.py` needs the recordings in `data/raw/` and is skipped without them.
 
 ## Data
 
