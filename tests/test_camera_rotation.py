@@ -5,6 +5,7 @@ from scipy.spatial.transform import Rotation
 from imu_frame_calib.camera_rotation import (
     angular_velocity_from_event_window,
     contrast,
+    event_frames,
     kabsch_rotation,
     rotation_between_bearings,
     rotation_from_essential_matrix,
@@ -111,3 +112,21 @@ def test_contrast_is_lower_for_the_opposite_rotation():
     opposite_contrast = contrast(-true_velocity, bearings, event_times, reference_time, CAMERA)
 
     assert true_contrast > still_contrast > opposite_contrast
+
+
+def test_event_frames_put_events_where_they_happened():
+    camera = dict(CAMERA)
+    events = {
+        "time": np.linspace(0.0, 0.01, 1000),
+        "x": np.full(1000, 100, dtype=np.int16),
+        "y": np.full(1000, 50, dtype=np.int16),
+    }
+    # A few events elsewhere so the bright spot is not the only nonzero pixel
+    events["x"][::50] = 10
+
+    frames = event_frames(events, camera, frame_times=[0.005], events_per_frame=1000)
+
+    assert frames.shape == (1, camera["height"], camera["width"])
+    assert frames.dtype == np.uint8
+    row, column = np.unravel_index(np.argmax(frames[0]), frames[0].shape)
+    assert (row, column) == (50, 100)

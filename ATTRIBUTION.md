@@ -27,5 +27,6 @@ The figures in `figures/` and the outputs in `notebooks/` are computed from two 
 | `figures/02_camera_angular_velocity.png` | MVSEC frames, events, and IMU; VECtor events and IMU from two sequences | Computed and plotted by the code in this repository. |
 | Outputs in `notebooks/02_camera_angular_velocity.ipynb` | MVSEC and VECtor frames, events, IMU, and calibration | Computed by the code in this repository. |
 | `figures/03_offset_and_fit.png` and the outputs in `notebooks/03_camera_imu_rotation.ipynb` | MVSEC frames, IMU, and calibration; VECtor events, IMU, and calibration from two sequences | Computed by the code in this repository. |
+| `figures/04_event_frames_fit.png` and the outputs in `notebooks/04_event_frames.ipynb` | VECtor events, IMU, and calibration from two sequences | Computed by the code in this repository. |
 
 The figures and notebook outputs derived from MVSEC are distributed under CC BY-SA 4.0. The rest of the repository is code under the MIT License in `LICENSE`.

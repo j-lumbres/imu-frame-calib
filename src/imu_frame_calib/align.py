@@ -24,8 +24,12 @@ def estimate_time_offset(
     The norms do not depend on either frame or on the gyro unit, so this works before the
     rotation is known. The offset is added to the camera times: camera time t matches
     IMU time t + offset. Returns the offset, and all offsets with their correlations.
+
+    The correlation is taken on ranks (Spearman), not on the values. A few failed frame
+    pairs can report thousands of deg/s, and on values they alone set the correlation.
     """
     camera_speed = np.linalg.norm(camera_rates, axis=1)
+    camera_rank = np.argsort(np.argsort(camera_speed))
 
     offsets = np.arange(-max_offset, max_offset + step / 2, step)
     correlations = []
@@ -33,7 +37,8 @@ def estimate_time_offset(
         gyro_speed = np.linalg.norm(
             mean_gyro_at(imu_time, gyro, camera_times + offset, half_window), axis=1
         )
-        correlations.append(np.corrcoef(camera_speed, gyro_speed)[0, 1])
+        gyro_rank = np.argsort(np.argsort(gyro_speed))
+        correlations.append(np.corrcoef(camera_rank, gyro_rank)[0, 1])
     correlations = np.array(correlations)
 
     best_offset = offsets[np.argmax(correlations)]

@@ -298,3 +298,33 @@ def gyro_in_camera_frame(imu_time, gyro, rotation_cam_imu, query_times, half_win
         in_window = np.abs(imu_time - query_time) <= half_window
         reference.append(gyro[in_window].mean(axis=0))
     return np.array(reference) @ rotation_cam_imu.T
+
+
+def event_frames(events, camera, frame_times, events_per_frame=40_000, blur_sigma=1.0):
+    """Grayscale images made by counting events around each time, for the frame method.
+
+    Rotation-only contrast maximization cannot tell rotation from translation, but the
+    essential matrix can. Turning events into frames lets the event camera use the same
+    tracking and model switch as a normal camera. At about 4 million events per second a
+    40,000-event window spans about 10 ms, short enough for sharp edges at 100 deg/s.
+    The counts are blurred slightly and scaled so the 99.5th percentile maps to 255,
+    which keeps a few hot pixels from washing out the rest of the image.
+    """
+    num_pixels = camera["width"] * camera["height"]
+
+    frames = []
+    for frame_time in frame_times:
+        center = np.searchsorted(events["time"], frame_time)
+        first = max(center - events_per_frame // 2, 0)
+        last = center + events_per_frame // 2
+
+        flat_index = events["y"][first:last].astype(int) * camera["width"] + events["x"][first:last]
+        counts = np.bincount(flat_index, minlength=num_pixels).astype(float)
+        image = gaussian_filter(counts.reshape(camera["height"], camera["width"]), blur_sigma)
+
+        brightest = np.percentile(image, 99.5)
+        if brightest > 0:
+            image = 255.0 * image / brightest
+        frames.append(np.clip(image, 0, 255).astype(np.uint8))
+
+    return np.array(frames)
