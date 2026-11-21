@@ -9,7 +9,7 @@ The figures in `figures/` and the outputs in `notebooks/` are computed from two 
 - **Paper:** "The Multivehicle Stereo Event Camera Dataset: An Event Camera Dataset for 3D Perception."
   *IEEE Robotics and Automation Letters*, 2018.
 - **License:** [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
-- **Used:** `indoor_flying4` IMU and the `indoor_flying` camera-IMU calibration.
+- **Used:** `indoor_flying4` IMU, frames, and events, and the `indoor_flying` calibration.
 
 ## VECtor
 
@@ -18,11 +18,13 @@ The figures in `figures/` and the outputs in `notebooks/` are computed from two 
 - **Paper:** "VECtor: A Versatile Event-Centric Benchmark for Multi-Sensor SLAM."
   *IEEE Robotics and Automation Letters*, 2022.
 - **License:** BSD 3-Clause Clear License
-- **Used:** `school_scooter1` IMU and the large-scale camera-IMU calibration.
+- **Used:** `school_scooter1` IMU and left events, and the large-scale calibration.
 
 | File | Source | Changes |
 |---|---|---|
 | `figures/01_quiet_window_and_gravity_check.png` | MVSEC and VECtor IMU data | Computed and plotted by the code in this repository. |
 | Outputs in `notebooks/01_conventions.ipynb` | MVSEC and VECtor IMU data and calibration | Computed by the code in this repository. |
+| `figures/02_camera_angular_velocity.png` | MVSEC frames, events, and IMU; VECtor events and IMU | Computed and plotted by the code in this repository. |
+| Outputs in `notebooks/02_camera_angular_velocity.ipynb` | MVSEC and VECtor frames, events, IMU, and calibration | Computed by the code in this repository. |
 
 The figures and notebook outputs derived from MVSEC are distributed under CC BY-SA 4.0. The rest of the repository is code under the MIT License in `LICENSE`.

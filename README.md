@@ -31,6 +31,24 @@ The gravity check fails on MVSEC, and that is expected. Once a multirotor flies,
 
 Two things cannot be found from an IMU alone. A device that reports the gravity vector instead of specific force looks exactly like one mounted upside down. Rotation about the vertical never moves gravity, so the forward axis and the heading stay unknown. The camera step is for those.
 
+## Camera angular velocity
+
+`imu_frame_calib.camera_rotation` estimates how fast the camera turns, in its own frame, from frames or from events. Step 3 will match this against the gyro. To check the estimates here, the gyro is turned into the camera frame with the published calibration, which the method itself never sees.
+
+**Frames.** Corners are tracked with Lucas-Kanade between frames four apart (about 127 ms on MVSEC), undistorted to unit bearing vectors, and fitted with two models. The pure rotation model is RANSAC over Kabsch on two-point samples. If its median residual is under 1 px, the camera barely translated and that rotation is kept. Otherwise the essential matrix is used, since translation would bias the pure rotation fit. The essential matrix cannot be used alone, because with no translation it is undefined and returns arbitrary rotations. On MVSEC the pure rotation model is kept for 28% of frame pairs, most of them in the 5 s before take-off.
+
+**Events.** Rotational contrast maximization warps each event bearing back to the window's middle time with a candidate angular velocity $\omega$, using $\dot{b} = -\omega \times b$, accumulates the warped events into an image, and searches (Nelder-Mead) for the $\omega$ that maximizes the image variance. Windows hold a fixed number of events. On synthetic events from a rotating camera it recovers $\omega$ to within 0.01 rad/s.
+
+| Data | Estimates | Median error (deg/s) | Correlation x / y / z | Gyro spread x / y / z (deg/s) |
+|---|---|---|---|---|
+| MVSEC frames | 619 | 2.1 | 0.77 / 0.69 / 0.88 | 3.2 / 2.2 / 3.8 |
+| MVSEC events | 67 | 63.5 | 0.38 / 0.48 / 0.59 | 3.7 / 2.8 / 4.5 |
+| VECtor events | 98 | 19.5 | 0.24 / 0.78 / 0.27 | 4.9 / 20.9 / 6.4 |
+
+![Camera angular velocity against the calibrated gyro](figures/02_camera_angular_velocity.png)
+
+Frames work. Events only work on the axis where rotation dominates. Contrast maximization with a rotation-only warp has no way to tell rotation from translation, so it explains whatever flow it sees as rotation. The hexacopter turns at about 5 deg/s while flying close to the floor and walls, so the flow from translation is many times larger, and the optimizer settles on 50 to 100 deg/s. In windows of 15,000 to 30,000 events the wrong $\omega$ gives 1.2 to 1.8 times the contrast of the gyro's $\omega$, so the failure is in the model, not the optimizer. On the scooter the yaw rate (camera y) reaches 50 deg/s and is tracked (correlation 0.78), while pitch and roll, which stay under 7 deg/s, are swamped by the forward motion.
+
 ## Tests
 
 ```
@@ -38,15 +56,15 @@ pip install -e ".[dev]"
 pytest
 ```
 
-`tests/test_detect.py` builds a synthetic recording and rewrites it under all 48 signed axis permutations (24 rotations and 24 reflections), and in every case checks the up axis and whether the axes are mirrored. `tests/test_datasets.py` needs the recordings in `data/raw/` and is skipped without them.
+`tests/test_camera_rotation.py` checks Kabsch, the RANSAC rotation fit, the essential matrix under translation, and contrast maximization on synthetic events. `tests/test_detect.py` builds a synthetic recording and rewrites it under all 48 signed axis permutations (24 rotations and 24 reflections), and in every case checks the up axis and whether the axes are mirrored. `tests/test_datasets.py` needs the recordings in `data/raw/` and is skipped without them.
 
 ## Data
 
 | Dataset | Files in `data/raw/` |
 |---|---|
 | [MVSEC](https://daniilidis-group.github.io/mvsec/) | `mvsec/indoor_flying4_data.bag`, `mvsec/calib/camchain_imucam_indoor_flying.yaml` |
-| [VECtor](https://star-datasets.github.io/vector/) | `vector/school_scooter1.synced.imu.txt`, `vector/calib/large_scale_camera_imu_extrinsic_results1.yaml` |
+| [VECtor](https://star-datasets.github.io/vector/) | `vector/school_scooter1.synced.imu.txt`, `vector/school_scooter1.synced.left_event.hdf5`, and in `vector/calib/` the files `large_scale_camera_imu_extrinsic_results1.yaml`, `large_scale_joint_camera_extrinsic_results.yaml`, `left_event_camera_intrinsic_results.yaml` |
 
 ## License
 
-The code is MIT licensed. The repository holds no dataset files. The figure and the notebook outputs are computed from MVSEC and VECtor data, see [ATTRIBUTION.md](ATTRIBUTION.md).
+The code is MIT licensed. The repository holds no dataset files. The figures and the notebook outputs are computed from MVSEC and VECtor data, see [ATTRIBUTION.md](ATTRIBUTION.md).
