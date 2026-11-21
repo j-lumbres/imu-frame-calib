@@ -95,6 +95,39 @@ The essential matrix separates rotation from translation where rotation-only CMa
 
 Event frames cut the error by a factor of 3.6 on the handheld sequence and 6.1 on the scooter, and the scooter offset, which CMax could not find, now has a clear peak. Both errors are still larger than their bootstrap spreads, so 2 to 3° of the error is shared by every pair. The rates about camera x and y come out 1.06 to 1.2 times the calibrated gyro while z is near 1.0, and that ratio no longer grows with how far the camera moves per radian turned. A scale that touches x and y but not z is what a focal length error would cause, so the event camera intrinsics, or the published calibration itself, may account for the rest. That has not been tested.
 
+## Canonical output
+
+`imu_frame_calib.canonical` writes a recording in one frame that does not depend on how the IMU was mounted.
+
+- **Body frame** is the camera frame, x right, y down, z forward.
+- **World frame** has z up, and the camera's forward axis points along +x at the first sample. Heading cannot be observed from a gyro and an accelerometer, so this choice fixes it, as visual-inertial odometry does.
+- **Units** are seconds, m/s², and rad/s. The gyro unit comes from the camera: the median of |camera rate| / |gyro rate| is near 1 for rad/s and near π/180 for deg/s. This settles MVSEC, where the IMU alone could not.
+- **Orientation** is the gyro integrated from the first sample. Roll and pitch are set at the quiet window from the accelerometer and carried back to the start. The heading is then turned to zero.
+
+Each output is a CSV with time, acceleration, angular velocity, and the world-from-body quaternion, and the full report in its header.
+
+```
+VECtor school_scooter1 (event frames)
+  timestamps       s, 200.0 Hz
+  accelerometer    m/s^2, gravity -1.2% from 9.81 m/s^2
+  up axis          +z, tilted 17.3 deg at rest
+  gyro unit        rad/s (|camera| / |gyro| = 1.130)
+  gyro bias (fit)  [ 0.0006 -0.0079 -0.0112] (gyro units, IMU axes)
+  mirrored axes    no
+  camera right    IMU -y, 2.4 deg off
+  camera down     IMU -z, 2.7 deg off
+  camera forward  IMU +x, 1.2 deg off
+  bias removed     none (no still period)
+  time offset      +7 ms (camera t = IMU t - offset)
+  fit              1786 pairs, excitation 0.64, bootstrap spread 0.75 deg (90th pct 1.10)
+```
+
+The fitted gyro bias is not removed from the output unless a still period confirms it. The fit needs a bias term to find the rotation, but the term also absorbs the camera's own errors. VECtor's gyro is already corrected at the factory, and removing the fitted 0.6 deg/s bias made the scooter's orientation drift by 28° over 44 s. The output therefore removes the mean of the quiet window, and only when the gyro noise there is under 0.01 rad/s on every axis. MVSEC passes (0.006 rad/s before take-off). The hand-held sofa (0.015) and the idling scooter (0.036) do not, so nothing is removed for them.
+
+![Orientation in the canonical frame](figures/05_orientation.png)
+
+Ground truth checks the result. The rotation since the first sample does not depend on the choice of body or world frame, so it can be compared with motion capture directly. The median error is 0.86° on `sofa_fast1` and 0.90° on `school_scooter1`, and the scooter ends at 56.9° against 57.2° after 44 s and two half turns.
+
 ## Tests
 
 ```
@@ -102,14 +135,14 @@ pip install -e ".[dev]"
 pytest
 ```
 
-`tests/test_align.py` recovers a known rotation, gyro bias, and time offset from synthetic rates under all 48 axis conventions, with outliers and with single-axis motion. `tests/test_camera_rotation.py` checks Kabsch, the RANSAC rotation fit, the essential matrix under translation, contrast maximization on synthetic events, and event frames. `tests/test_detect.py` builds a synthetic recording and rewrites it under all 48 signed axis permutations (24 rotations and 24 reflections), and in every case checks the up axis and whether the axes are mirrored. `tests/test_datasets.py` needs the recordings in `data/raw/` and is skipped without them.
+`tests/test_canonical.py` checks the canonical frame, the gyro unit from the camera, the still-period rule, and the CSV. `tests/test_align.py` recovers a known rotation, gyro bias, and time offset from synthetic rates under all 48 axis conventions, with outliers and with single-axis motion. `tests/test_camera_rotation.py` checks Kabsch, the RANSAC rotation fit, the essential matrix under translation, contrast maximization on synthetic events, and event frames. `tests/test_detect.py` builds a synthetic recording and rewrites it under all 48 signed axis permutations (24 rotations and 24 reflections), and in every case checks the up axis and whether the axes are mirrored. `tests/test_datasets.py` needs the recordings in `data/raw/` and is skipped without them.
 
 ## Data
 
 | Dataset | Files in `data/raw/` |
 |---|---|
 | [MVSEC](https://daniilidis-group.github.io/mvsec/) | `mvsec/indoor_flying4_data.bag`, `mvsec/calib/camchain_imucam_indoor_flying.yaml` |
-| [VECtor](https://star-datasets.github.io/vector/), large-scale | `vector/school_scooter1.synced.imu.txt`, `vector/school_scooter1.synced.left_event.hdf5`, and in `vector/calib/` the files `large_scale_camera_imu_extrinsic_results1.yaml`, `large_scale_joint_camera_extrinsic_results.yaml`, `left_event_camera_intrinsic_results.yaml` |
+| [VECtor](https://star-datasets.github.io/vector/), large-scale | `vector/school_scooter1.synced.imu.txt`, `vector/school_scooter1.synced.gt.txt`, `vector/school_scooter1.synced.left_event.hdf5`, and in `vector/calib/` the files `large_scale_camera_imu_extrinsic_results1.yaml`, `large_scale_joint_camera_extrinsic_results.yaml`, `left_event_camera_intrinsic_results.yaml` |
 | [VECtor](https://star-datasets.github.io/vector/), small-scale | `vector_small/sofa_fast1.synced.imu.txt`, `vector_small/sofa_fast1.synced.gt.txt`, `vector_small/sofa_fast1.synced.left_event.hdf5`, and in `vector_small/calib/` the files `small_scale_camera_imu_extrinsic_results1.yaml`, `small_scale_joint_camera_extrinsic_results.yaml`, `left_event_camera_intrinsic_results.yaml` |
 
 ## License
