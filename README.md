@@ -1,8 +1,17 @@
 # IMU frame self-calibration
 
-This is a work in progress. Every dataset and device stores its IMU differently. Gravity can sit on any axis with either sign, acceleration comes in g or m/s², rates in deg/s or rad/s, and timestamps in seconds, microseconds, or nanoseconds. This repository works those conventions out from the raw data, without a calibration file or ground truth, so that any IMU can be put in one frame.
+Every dataset and device stores its IMU differently. Gravity can sit on any axis with either sign, acceleration comes in g or m/s², rates in deg/s or rad/s, and timestamps in seconds, microseconds, or nanoseconds. This repository works those conventions out from the raw data, without a calibration file or ground truth, so that any IMU can be put in one frame. The IMU alone gives the units and the up axis. Matching the gyro against the rotation a camera sees, from events or from frames, gives the rest of the frame.
 
-The plan is to recover the full IMU frame by matching the gyro against the rotation a camera sees, from events or from frames. The first part, below, uses the IMU alone.
+![Events warped under the raw IMU axes and under the recovered rotation](figures/06_hero.png)
+
+Events over 30 ms, warped with the gyro. Read as camera axes, the raw IMU axes blur the image further (variance 1.14 against 1.44 with no warp on `sofa_fast1`), while the recovered rotation sharpens it (2.30). The right panels repeat this for all 48 signed axis conventions over the 20 fastest moments of each sequence.
+
+| | MVSEC `indoor_flying4` (frames) | VECtor `sofa_fast1` (events) | VECtor `school_scooter1` (events) |
+|---|---|---|---|
+| IMU to camera rotation, error against published | 1.52° | 3.16° | 2.12° |
+| Orientation, median error against motion capture | | 0.86° | 0.90° |
+
+Ground truth and the published calibrations are used only to score these results.
 
 ## What the IMU alone gives
 
@@ -33,7 +42,7 @@ Two things cannot be found from an IMU alone. A device that reports the gravity 
 
 ## Camera angular velocity
 
-`imu_frame_calib.camera_rotation` estimates how fast the camera turns, in its own frame, from frames or from events. Step 3 will match this against the gyro. To check the estimates here, the gyro is turned into the camera frame with the published calibration, which the method itself never sees.
+`imu_frame_calib.camera_rotation` estimates how fast the camera turns, in its own frame, from frames or from events. The next section matches this against the gyro. To check the estimates here, the gyro is turned into the camera frame with the published calibration, which the method itself never sees.
 
 **Frames.** Corners are tracked with Lucas-Kanade between frames four apart (about 127 ms on MVSEC), undistorted to unit bearing vectors, and fitted with two models. The pure rotation model is RANSAC over Kabsch on two-point samples. If its median residual is under 1 px, the camera barely translated and that rotation is kept. Otherwise the essential matrix is used, since translation would bias the pure rotation fit. The essential matrix cannot be used alone, because with no translation it is undefined and returns arbitrary rotations. On MVSEC the pure rotation model is kept for 28% of frame pairs, most of them in the 5 s before take-off.
 
@@ -72,9 +81,9 @@ The handheld `sofa_fast1` sequence turns at a median of 76 deg/s, and all three 
 
 ![Time offset and the MVSEC fit](figures/03_offset_and_fit.png)
 
-On MVSEC frames the rotation lands 1.52° from the published one, inside its own bootstrap spread. The gyro bias comes out as (−0.94, −1.29, −0.56) deg/s, against (−0.86, −1.28, −0.56) deg/s averaged over the 3.5 s before take-off when the drone sat still. The bias matters here: the drone turns at about 5 deg/s, and fitting without it gave errors up to 6°.
+On MVSEC frames the rotation lands 1.52° from the published one, inside its own bootstrap spread. The gyro bias comes out as (−0.94, −1.29, −0.56) deg/s, against (−0.86, −1.28, −0.56) deg/s averaged over the 3.5 s before take-off when the drone sat still. The bias matters here, because the drone turns at about 5 deg/s, and fitting without it gave errors up to 6°.
 
-With contrast maximization (CMax) the two event results fail in different ways. On the scooter the method knows it failed: the offset curve is flat and the bootstrap spread reaches 28°. On `sofa_fast1` it does not. The offset is clear, the spread is under 3°, and the answer is still 11° off. The error is the bias found in step 2, shared by every pair. The pivot of the hand is not on the optical axis, so translation mixes the axes of the camera rate as well as scaling them, and part of that mixing looks to Kabsch like a rotation. Trimming and the bootstrap cannot see a bias that every pair shares.
+With contrast maximization (CMax) the two event results fail in different ways. On the scooter the method knows it failed, since the offset curve is flat and the bootstrap spread reaches 28°. On `sofa_fast1` it does not. The offset is clear, the spread is under 3°, and the answer is still 11° off. The error is the translation bias described in the previous section, shared by every pair. The pivot of the hand is not on the optical axis, so translation mixes the axes of the camera rate as well as scaling them, and part of that mixing looks to Kabsch like a rotation. Trimming and the bootstrap cannot see a bias that every pair shares.
 
 The fit treats every axis convention the same way. With the gyro rewritten under each of the 48 signed axis permutations, all three datasets return the same error as above, and the mirrored flag is right in all 144 cases.
 
@@ -101,7 +110,7 @@ Event frames cut the error by a factor of 3.6 on the handheld sequence and 6.1 o
 
 - **Body frame** is the camera frame, x right, y down, z forward.
 - **World frame** has z up, and the camera's forward axis points along +x at the first sample. Heading cannot be observed from a gyro and an accelerometer, so this choice fixes it, as visual-inertial odometry does.
-- **Units** are seconds, m/s², and rad/s. The gyro unit comes from the camera: the median of |camera rate| / |gyro rate| is near 1 for rad/s and near π/180 for deg/s. This settles MVSEC, where the IMU alone could not.
+- **Units** are seconds, m/s², and rad/s. The gyro unit comes from the camera. The median of |camera rate| / |gyro rate| is near 1 for rad/s and near π/180 for deg/s. This settles MVSEC, where the IMU alone could not.
 - **Orientation** is the gyro integrated from the first sample. Roll and pitch are set at the quiet window from the accelerometer and carried back to the start. The heading is then turned to zero.
 
 Each output is a CSV with time, acceleration, angular velocity, and the world-from-body quaternion, and the full report in its header.

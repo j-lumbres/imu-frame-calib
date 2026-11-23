@@ -1,7 +1,7 @@
 """Camera angular velocity without ground truth, from frames or from events.
 
 Both methods return the angular velocity of the camera in its own frame (x right,
-y down, z forward), in rad/s, at a list of times. Step 3 matches these against the
+y down, z forward), in rad/s, at a list of times. `align` matches these against the
 gyro to find the rotation between the IMU and the camera.
 
 Events use a pure rotation model, since within a few tens of milliseconds the camera
