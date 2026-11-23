@@ -15,6 +15,9 @@ dependencies = [
     "scipy>=1.10",
     "pyyaml>=6.0",
     "rosbags>=0.9",
+    "opencv-python-headless>=4.8",
+    "h5py>=3.8",
+    "hdf5plugin>=4.0",
 ]
 
 [project.optional-dependencies]
